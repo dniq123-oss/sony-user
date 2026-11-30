@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0d1117">
+<title>PSN Checker</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#21262d; --border:#30363d;
+  --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --accent2:#1f6feb;
+  --ok:#3fb950; --err:#f85149; --warn:#d29922;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg); color:var(--text); font-size:15px; line-height:1.5;
+  min-height:100vh; padding-bottom:40px;
+}
+header{
+  background:var(--panel); border-bottom:1px solid var(--border);
+  padding:14px 16px; display:flex; align-items:center; gap:12px;
+  position:sticky; top:0; z-index:100;
+}
+header h1{font-size:17px; font-weight:600; flex:1}
+.dot{width:9px; height:9px; border-radius:50%; background:var(--muted); flex-shrink:0}
+.dot.ok{background:var(--ok); box-shadow:0 0 8px var(--ok)}
+.dot.err{background:var(--err)}
+
+main{padding:16px; max-width:720px; margin:0 auto}
+
+.card{
+  background:var(--panel); border:1px solid var(--border);
+  border-radius:10px; padding:16px; margin-bottom:14px;
+}
+.card h2{
+  font-size:13px; font-weight:600; color:var(--accent);
+  text-transform:uppercase; letter-spacing:.5px; margin-bottom:12px;
+}
+
+label{display:block; font-size:12px; color:var(--muted); margin:10px 0 6px}
+label:first-child{margin-top:0}
+input,select,textarea{
+  width:100%; background:var(--bg); color:var(--text);
+  border:1px solid var(--border); border-radius:8px;
+  padding:12px 14px; font-family:inherit; font-size:15px;
+  transition:border-color .15s;
+}
+input:focus,select:focus,textarea:focus{
+  outline:none; border-color:var(--accent);
+}
+textarea{resize:vertical; min-height:120px; font-family:ui-monospace,monospace; font-size:14px}
+
+.row{display:flex; gap:10px}
+.row > *{flex:1}
+
+.seg{
+  display:flex; background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:3px; margin-bottom:14px;
+}
+.seg button{
+  flex:1; background:transparent; border:none; color:var(--muted);
+  padding:10px; border-radius:6px; font-size:14px; font-weight:600;
+  cursor:pointer; transition:all .15s;
+}
+.seg button.on{background:var(--accent2); color:#fff}
+
+button.primary{
+  width:100%; background:var(--accent2); color:#fff; border:none;
+  padding:14px; border-radius:10px; font-size:16px; font-weight:600;
+  cursor:pointer; transition:background .15s; margin-top:14px;
+}
+button.primary:hover{background:var(--accent)}
+button.primary:disabled{background:var(--border); color:var(--muted); cursor:not-allowed}
+
+.stats{
+  display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap;
+}
+.stat{
+  flex:1; min-width:80px; background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:10px; text-align:center;
+}
+.stat .v{font-size:20px; font-weight:700}
+.stat .l{font-size:11px; color:var(--muted); text-transform:uppercase; margin-top:2px}
+.stat.ok .v{color:var(--ok)}
+.stat.err .v{color:var(--err)}
+.stat.warn .v{color:var(--warn)}
+
+.filters{display:flex; gap:8px; margin-bottom:14px; overflow-x:auto; padding-bottom:4px}
+.filter{
+  padding:8px 14px; border-radius:20px; font-size:13px;
+  background:var(--panel2); border:1px solid var(--border);
+  color:var(--muted); cursor:pointer; white-space:nowrap;
+  user-select:none; transition:all .15s;
+}
+.filter.on{background:var(--accent2); border-color:var(--accent2); color:#fff}
+
+.list{display:flex; flex-direction:column; gap:6px}
+.item{
+  display:flex; justify-content:space-between; align-items:center;
+  padding:12px 14px; background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; font-family:ui-monospace,monospace; font-size:15px;
+  gap:10px;
+}
+.item .name{flex:1; overflow:hidden; text-overflow:ellipsis; word-break:break-all}
+.badge{
+  padding:4px 10px; border-radius:12px; font-size:11px;
+  font-weight:700; text-transform:uppercase; letter-spacing:.3px;
+  font-family:-apple-system,sans-serif;
+}
+.badge.available{background:rgba(63,185,80,.15); color:var(--ok); border:1px solid rgba(63,185,80,.4)}
+.badge.taken{background:rgba(248,81,73,.15); color:var(--err); border:1px solid rgba(248,81,73,.4)}
+.badge.error,.badge.timeout,.badge.rate_limited,.badge.invalid{
+  background:rgba(210,153,34,.15); color:var(--warn); border:1px solid rgba(210,153,34,.4)
+}
+
+.copy-bar{
+  display:flex; gap:8px; margin-top:14px;
+}
+.copy-bar button{
+  flex:1; background:var(--panel2); color:var(--text);
+  border:1px solid var(--border); padding:10px; border-radius:8px;
+  font-size:14px; font-weight:600; cursor:pointer;
+}
+.copy-bar button:active{background:var(--border)}
+
+.progress{
+  width:100%; height:4px; background:var(--panel2);
+  border-radius:2px; overflow:hidden; margin-top:12px; display:none;
+}
+.progress.on{display:block}
+.progress .bar{
+  height:100%; background:var(--accent2); width:0%;
+  transition:width .3s;
+}
+
+.empty{
+  text-align:center; padding:40px 20px; color:var(--muted); font-size:14px;
+}
+
+.toast{
+  position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(80px);
+  background:var(--panel); border:1px solid var(--border);
+  border-left:3px solid var(--accent); border-radius:8px;
+  padding:12px 20px; font-size:14px; opacity:0;
+  transition:all .25s; pointer-events:none; z-index:200;
+  max-width:90%; box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+.toast.err{border-left-color:var(--err)}
+.toast.ok{border-left-color:var(--ok)}
+
+.spinner{
+  display:inline-block; width:14px; height:14px;
+  border:2px solid rgba(255,255,255,.3); border-top-color:#fff;
+  border-radius:50%; animation:spin .7s linear infinite;
+  vertical-align:middle; margin-right:6px;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎮 PSN Checker</h1>
+  <span id="statusDot" class="dot"></span>
+</header>
+
+<main>
+
+  <div class="card">
+    <h2>Connection</h2>
+    <label>API Key</label>
+    <input id="apiKey" type="password" placeholder="X-API-Key" autocomplete="off">
+  </div>
+
+  <div class="seg">
+    <button data-mode="custom" class="on">Custom List</button>
+    <button data-mode="generate">Generate</button>
+  </div>
+
+  <div id="mode-custom">
+    <div class="card">
+      <h2>Usernames</h2>
+      <label>One per line (comma also works)</label>
+      <textarea id="customList" placeholder="abcde&#10;user1&#10;xxxxx"></textarea>
+    </div>
+  </div>
+
+  <div id="mode-generate" class="hidden">
+    <div class="card">
+      <h2>Generator</h2>
+      <div class="row">
+        <div>
+          <label>Length</label>
+          <input id="genLength" type="number" value="5" min="3" max="16">
+        </div>
+        <div>
+          <label>Prefix (optional)</label>
+          <input id="genPrefix" placeholder="sn">
+        </div>
+      </div>
+      <label>Charset</label>
+      <input id="genCharset" value="abcdefghijklmnopqrstuvwxyz0123456789">
+      <label>Max to check</label>
+      <input id="genLimit" type="number" value="20" min="1" max="200">
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Options</h2>
+    <div class="row">
+      <div>
+        <label>Delay (ms)</label>
+        <input id="delayMs" type="number" value="400" min="0" max="5000">
+      </div>
+      <div>
+        <label>Concurrency</label>
+        <input id="concurrency" type="number" value="2" min="1" max="5">
+      </div>
+    </div>
+  </div>
+
+  <button id="runBtn" class="primary">▶ Check</button>
+
+  <div class="progress" id="progress">
+    <div class="bar" id="progressBar"></div>
+  </div>
+
+  <div id="resultsSection" class="hidden" style="margin-top:20px">
+    <div class="stats">
+      <div class="stat ok"><div class="v" id="cntAvail">0</div><div class="l">Available</div></div>
+      <div class="stat err"><div class="v" id="cntTaken">0</div><div class="l">Taken</div></div>
+      <div class="stat warn"><div class="v" id="cntErr">0</div><div class="l">Errors</div></div>
+    </div>
+
+    <div class="filters">
+      <div class="filter on" data-filter="all">All</div>
+      <div class="filter" data-filter="available">Available</div>
+      <div class="filter" data-filter="taken">Taken</div>
+      <div class="filter" data-filter="error">Errors</div>
+    </div>
+
+    <div class="list" id="list"></div>
+
+    <div class="copy-bar">
+      <button id="copyAvailBtn">Copy Available</button>
+      <button id="copyAllBtn">Copy All</button>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = {
+    mode: 'custom',
+    filter: 'all',
+    results: [],
+    baseUrl: ''
+  };
+
+  // ---------- persistence ----------
+  const KEYS = ['apiKey','customList','genLength','genPrefix','genCharset','genLimit','delayMs','concurrency'];
+  function save(){
+    const s = {};
+    KEYS.forEach(k => { const el = $(k); if(el) s[k] = el.value; });
+    localStorage.setItem('psn_checker', JSON.stringify(s));
+  }
+  function load(){
+    try{
+      const s = JSON.parse(localStorage.getItem('psn_checker') || '{}');
+      KEYS.forEach(k => { const el = $(k); if(el && s[k] !== undefined) el.value = s[k]; });
+    }catch(e){}
+  }
+
+  // ---------- toast ----------
+  let toastT;
+  function toast(msg, kind=''){
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show ' + kind;
+    clearTimeout(toastT);
+    toastT = setTimeout(() => t.className = 'toast ' + kind, 2600);
+  }
+
+  // ---------- health ----------
+  async function checkHealth(){
+    try{
+      const r = await fetch('/health', {cache:'no-store'});
+      $('statusDot').className = 'dot ' + (r.ok ? 'ok' : 'err');
+    }catch(e){
+      $('statusDot').className = 'dot err';
+    }
+  }
+
+  // ---------- mode toggle ----------
+  document.querySelectorAll('.seg button').forEach(b => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.seg button').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      state.mode = b.dataset.mode;
+      $('mode-custom').classList.toggle('hidden', state.mode !== 'custom');
+      $('mode-generate').classList.toggle('hidden', state.mode !== 'generate');
+    });
+  });
+
+  // ---------- filter ----------
+  document.querySelectorAll('.filter').forEach(f => {
+    f.addEventListener('click', () => {
+      document.querySelectorAll('.filter').forEach(x => x.classList.remove('on'));
+      f.classList.add('on');
+      state.filter = f.dataset.filter;
+      renderList();
+    });
+  });
+
+  // ---------- run ----------
+  async function run(){
+    const key = $('apiKey').value.trim();
+    if(!key){ toast('API Key required', 'err'); return; }
+
+    const btn = $('runBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Checking...';
+
+    $('resultsSection').classList.add('hidden');
+    $('progress').classList.add('on');
+    $('progressBar').style.width = '15%';
+
+    try{
+      let endpoint, payload;
+      if(state.mode === 'custom'){
+        const names = $('customList').value
+          .split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+        if(!names.length){ throw new Error('No usernames to check'); }
+        endpoint = '/api/check';
+        payload = {
+          usernames: names,
+          delay_ms: +$('delayMs').value || 400,
+          concurrency: +$('concurrency').value || 2,
+        };
+      }else{
+        const charset = $('genCharset').value.trim();
+        if(!charset){ throw new Error('Charset empty'); }
+        endpoint = '/api/generate';
+        payload = {
+          length: +$('genLength').value || 5,
+          prefix: $('genPrefix').value.trim(),
+          charset: charset,
+          limit: +$('genLimit').value || 20,
+          delay_ms: +$('delayMs').value || 400,
+          concurrency: +$('concurrency').value || 2,
+        };
+      }
+
+      $('progressBar').style.width = '40%';
+
+      const r = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': key,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      $('progressBar').style.width = '85%';
+
+      if(!r.ok){
+        const txt = await r.text();
+        throw new Error(`HTTP ${r.status}: ${txt.slice(0, 150)}`);
+      }
+
+      const data = await r.json();
+      state.results = data.results || [];
+      $('progressBar').style.width = '100%';
+
+      setTimeout(() => {
+        $('progress').classList.remove('on');
+        $('progressBar').style.width = '0%';
+      }, 400);
+
+      renderStats();
+      renderList();
+      $('resultsSection').classList.remove('hidden');
+      toast(`Checked ${state.results.length} usernames`, 'ok');
+
+    }catch(e){
+      $('progress').classList.remove('on');
+      toast(e.message, 'err');
+    }finally{
+      btn.disabled = false;
+      btn.innerHTML = '▶ Check';
+      save();
+    }
+  }
+
+  // ---------- render ----------
+  function renderStats(){
+    const avail = state.results.filter(r => r.status === 'available').length;
+    const taken = state.results.filter(r => r.status === 'taken').length;
+    const err = state.results.length - avail - taken;
+    $('cntAvail').textContent = avail;
+    $('cntTaken').textContent = taken;
+    $('cntErr').textContent = err;
+  }
+
+  function renderList(){
+    const list = $('list');
+    let items = state.results;
+    if(state.filter === 'available'){
+      items = items.filter(r => r.status === 'available');
+    }else if(state.filter === 'taken'){
+      items = items.filter(r => r.status === 'taken');
+    }else if(state.filter === 'error'){
+      items = items.filter(r =>
+        !['available','taken'].includes(r.status));
+    }
+
+    if(!items.length){
+      list.innerHTML = '<div class="empty">No results in this filter.</div>';
+      return;
+    }
+
+    list.innerHTML = '';
+    items.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      const cls = ['available','taken'].includes(r.status) ? r.status : 'error';
+      div.innerHTML = `
+        <span class="name">${escapeHtml(r.username)}</span>
+        <span class="badge ${cls}">${r.status.replace('_',' ')}</span>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c => ({
+      '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    }[c]));
+  }
+
+  // ---------- copy ----------
+  function copyText(text){
+    if(navigator.clipboard){
+      navigator.clipboard.writeText(text)
+        .then(() => toast('Copied!', 'ok'))
+        .catch(() => toast('Copy failed', 'err'));
+    }else{
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      toast('Copied!', 'ok');
+    }
+  }
+
+  $('copyAvailBtn').addEventListener('click', () => {
+    const avail = state.results.filter(r => r.status === 'available')
+      .map(r => r.username);
+    if(!avail.length){ toast('No available names'); return; }
+    copyText(avail.join('\n'));
+  });
+
+  $('copyAllBtn').addEventListener('click', () => {
+    if(!state.results.length){ toast('No results'); return; }
+    copyText(state.results.map(r => `${r.username} | ${r.status}`).join('\n'));
+  });
+
+  // ---------- wire ----------
+  $('runBtn').addEventListener('click', run);
+  KEYS.forEach(k => { const el = $(k); if(el) el.addEventListener('input', save); });
+
+  // ---------- init ----------
+  load();
+  checkHealth();
+})();
+</script>
+</body>
+</html>
